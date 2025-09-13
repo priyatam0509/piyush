@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Checkout</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 600px;
+      margin: 50px auto;
+      padding: 20px;
+    }
+    #dropin-container {
+      margin-bottom: 20px;
+    }
+    #nonce-display {
+      margin-top: 20px;
+      padding: 15px;
+      background-color: #f8f9fa;
+      border: 1px solid #dee2e6;
+      border-radius: 4px;
+      font-family: monospace;
+      word-break: break-all;
+    }
+    .success { color: #28a745; font-weight: bold; }
+    .error { color: #dc3545; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Braintree Drop-in Payment</h1>
+  <div id="dropin-container"></div>
+  <div id="nonce-display"></div>
+
+  <script src="https://js.braintreegateway.com/web/dropin/1.45.1/js/dropin.min.js"></script>
+  <script>
+    async function main() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const cardNumber = urlParams.get('cardNumber');
+      const cvv = urlParams.get('cvv');
+      const expiry = urlParams.get('expiry'); // MM/YY
+
+      const nonceDisplay = document.querySelector('#nonce-display');
+
+      if (!cardNumber || !cvv || !expiry) {
+        nonceDisplay.innerHTML = '<div class="error">Missing required query params</div>';
+        return;
+      }
+
+      // Initialize Braintree Drop-in
+      braintree.dropin.create({
+        authorization: 'sandbox_87vp395t_vfxvbd9ynx45wky6',  // replace with production tokenization key
+        selector: '#dropin-container',
+        card: { overrides: { fields: { number: { value: cardNumber }, cvv: { value: cvv }, expirationDate: { value: expiry } } } }
+      }, async function (err, dropinInstance) {
+        if (err) {
+          console.error('Drop-in creation error:', err);
+          nonceDisplay.innerHTML = '<div class="error">Error creating Drop-in: ' + err.message + '</div>';
+          return;
+        }
+
+        // Request payment method automatically (no user click needed)
+        dropinInstance.requestPaymentMethod(function (err, payload) {
+          if (err) {
+            console.error('Payment method error:', err);
+            nonceDisplay.innerHTML = '<div class="error">Error getting payment method: ' + err.message + '</div>';
+            return;
+          }
+
+          console.log('Payment nonce received:', payload.nonce);
+
+          // Display nonce for Puppeteer to read
+          nonceDisplay.innerHTML =
+            '<div class="success">✓ Payment nonce received!</div>' +
+            '<strong>Nonce:</strong> ' + payload.nonce + '<br>' +
+            '<strong>Type:</strong> ' + payload.type + '<br>' +
+            '<strong>Details:</strong> ' + JSON.stringify(payload.details, null, 2);
+        });
+      });
+    }
+
+    main();
+  </script>
+</body>
+</html>
